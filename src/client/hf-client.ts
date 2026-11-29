@@ -88,7 +88,7 @@ export class HFClient implements HFClientWrapper {
       const result = await this.withRetry(async () => {
         const token = options.token || this.accessToken;
         const uploadOptions: Parameters<typeof hfUploadFile>[0] = {
-          repo: options.repoId,
+          repo: { name: options.repoId, type: options.repoType },
           file: {
             path: path.basename(options.filePath),
             content: streamingBlob,
@@ -105,9 +105,11 @@ export class HFClient implements HFClientWrapper {
         return await hfUploadFile(uploadOptions);
       });
 
+      const repoPrefix =
+        options.repoType === "model" ? "" : `${options.repoType}s/`;
       return {
         success: true,
-        fileUrl: `https://huggingface.co/${
+        fileUrl: `https://huggingface.co/${repoPrefix}${
           options.repoId
         }/blob/main/${path.basename(options.filePath)}`,
         commitSha: result.commit?.oid || "unknown",
@@ -177,7 +179,7 @@ export class HFClient implements HFClientWrapper {
           const result = await this.withRetry(async () => {
             const token = options.token || this.accessToken;
             const uploadOptions: Parameters<typeof hfUploadFiles>[0] = {
-              repo: options.repoId,
+              repo: { name: options.repoId, type: options.repoType },
               files: validFiles,
               commitTitle:
                 options.message ||
@@ -240,7 +242,7 @@ export class HFClient implements HFClientWrapper {
       const response = await this.withRetry(async () => {
         const token = options.token || this.accessToken;
         const downloadOptions: Parameters<typeof hfDownloadFile>[0] = {
-          repo: options.repoId,
+          repo: { name: options.repoId, type: options.repoType },
           path: options.filePath,
           xet: true,
         };
