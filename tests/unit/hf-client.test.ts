@@ -9,6 +9,7 @@ import * as path from "path";
 // Mock the @huggingface/hub module
 jest.mock("@huggingface/hub", () => ({
   uploadFile: jest.fn(),
+  uploadFiles: jest.fn(),
   downloadFile: jest.fn(),
   listFiles: jest.fn(),
 }));
@@ -38,12 +39,18 @@ jest.mock("stream", () => ({
 }));
 
 // Import mocked modules after mocking
-import { uploadFile, downloadFile, listFiles } from "@huggingface/hub";
+import {
+  uploadFile,
+  uploadFiles,
+  downloadFile,
+  listFiles,
+} from "@huggingface/hub";
 import * as fs from "fs-extra";
 import { pipeline } from "stream/promises";
 import { Readable } from "stream";
 
 const mockUploadFile = uploadFile as jest.MockedFunction<typeof uploadFile>;
+const mockUploadFiles = uploadFiles as jest.MockedFunction<typeof uploadFiles>;
 const mockDownloadFile = downloadFile as jest.MockedFunction<
   typeof downloadFile
 >;
@@ -208,6 +215,48 @@ describe("HFClient", () => {
         })
       );
     });
+
+    it("should pass repository type and build URL for datasets and spaces", async () => {
+      const datasetOptions = {
+        ...mockUploadOptions,
+        repoId: "test-user/test-dataset",
+        repoType: "dataset" as RepoType,
+      };
+
+      const result = await client.uploadFile(datasetOptions);
+
+      expect(result.success).toBe(true);
+      expect(result.fileUrl).toBe(
+        "https://huggingface.co/datasets/test-user/test-dataset/blob/main/test-file.txt"
+      );
+      expect(mockUploadFile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          repo: { name: "test-user/test-dataset", type: "dataset" },
+        })
+      );
+    });
+
+    it("should pass repository type in uploadFiles", async () => {
+      mockUploadFiles.mockResolvedValue({
+        commit: { oid: "batch-commit-sha", url: "" },
+        hookOutput: "",
+      });
+
+      const result = await client.uploadFiles({
+        repoId: "test-user/test-space",
+        filePaths: ["/path/to/test-file.txt"],
+        repoType: "space" as RepoType,
+        token: "test-token",
+        verbose: false,
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockUploadFiles).toHaveBeenCalledWith(
+        expect.objectContaining({
+          repo: { name: "test-user/test-space", type: "space" },
+        })
+      );
+    });
   });
 
   describe("downloadFile", () => {
@@ -276,6 +325,21 @@ describe("HFClient", () => {
       expect(mockDownloadFile).toHaveBeenCalled();
       expect(mockPipeline).toHaveBeenCalled();
       expect(mockCreateWriteStream).toHaveBeenCalled();
+    });
+
+    it("should pass repository type to downloadFile", async () => {
+      const result = await client.downloadFile({
+        ...mockDownloadOptions,
+        repoId: "test-user/test-dataset",
+        repoType: "dataset" as RepoType,
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockDownloadFile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          repo: { name: "test-user/test-dataset", type: "dataset" },
+        })
+      );
     });
 
     it("should use custom local directory", async () => {
